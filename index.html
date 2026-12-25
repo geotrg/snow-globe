@@ -3,140 +3,439 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-</head>
-<body>
-<title>Christmas snow globe</title>
-<meta name="claude:search" content="A 3D animated Christmas snow globe made of glowing dots. The cabin, trees and snowman fly together piece by piece, then Merry Christmas slides in. Drag to turn it, tap to shake, or replay the appearance.">
+<title>Christmas Snow Globe</title>
+<meta name="description" content="A 3D animated Christmas snow globe made of glowing dots. The cabin, trees and snowman fly together piece by piece, then Merry Christmas slides in. Drag to turn it, tap to shake, or replay the appearance.">
 <style>
-/* single night look: full-width 3D stage, greeting below */
 :root{--night:#03050c;--gold:#f2cd7a;--soft:#97a3c7;color-scheme:dark}
 html,body{height:100%}
 body{margin:0;background:var(--night);color:var(--gold);display:flex;flex-direction:column;align-items:center;font-family:Georgia,serif;text-align:center}
-#stage{flex:1;width:100%;min-height:360px;touch-action:none;cursor:grab}
-canvas{display:block}
+#stage{position:relative;flex:1 1 auto;width:100%;min-height:300px;touch-action:none;cursor:grab;overflow:hidden}
+#stage canvas{position:absolute;top:0;left:0;display:block}
 h1{margin:0 16px;font-size:clamp(22px,7.5vw,48px);letter-spacing:.14em;text-transform:uppercase;font-weight:400;text-shadow:0 0 18px #f2cd7a88;clip-path:inset(-20px 50%);transition:clip-path 1.8s ease}
 h1.on{clip-path:inset(-20px -20px)}
 p{margin:6px 16px;color:var(--soft);font:13px system-ui,sans-serif}
 button{margin:4px 0 14px;padding:8px 22px;border:1px solid var(--gold);border-radius:20px;background:none;color:var(--gold);font:14px system-ui,sans-serif;cursor:pointer}
 </style>
+</head>
+<body>
+
 <div id="stage" role="img" aria-label="3D snow globe with a cabin, pine trees and a snowman"></div>
 <h1 id="hi">Merry Christmas</h1>
 <p id="msg">Drag to turn · Tap to shake</p>
 <div><button id="music" aria-pressed="false">♪ Play music</button> <button id="again">Replay</button></div>
+
+<!-- ============ MUSIC (Jingle Bells, public domain) ============ -->
 <script>
-// Jingle Bells (1857, public domain), played as soft bells with Web Audio
-(()=>{
-const btn=document.getElementById('music'),Ctx=window.AudioContext||window.webkitAudioContext;
-if(!Ctx){btn.hidden=true;return}
-const hz={G3:196,C3:130.8,F3:174.6,C:523.25,D:587.33,E:659.25,F:698.46,G:783.99};
-const head='E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 ';
-const song=(head+'E1 D1 D1 E1 D2 G2 '+head+'G1 G1 F1 D1 C4').split(' ').map(s=>[hz[s[0]],+s.slice(1)]);
-const bass=['C3','C3','C3','C3','F3','C3','G3','G3','C3','C3','C3','C3','F3','C3','G3','C3'];
-let ac,out,timer,i=0,beat=0,next=0;
-function tone(f,at,len,vol,type){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;
-g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(vol,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+len);
-o.connect(g).connect(out);o.start(at);o.stop(at+len+.05)}
-function plan(){const q=.3;while(next<ac.currentTime+.3){const[f,n]=song[i];
-tone(f,next,n*q+.25,.18,'triangle');tone(f*2,next,.35,.04,'sine');
-for(let b=Math.ceil(beat);b<beat+n;b++)if(b%2===0)tone(hz[bass[Math.floor(b/4)%16]],next+(b-beat)*q,.5,.12,'sine');
-next+=n*q;beat+=n;i++;if(i===song.length){i=0;beat=0;next+=q*2}}}
-function label(){const on=!!timer&&ac.state==='running';btn.textContent=on?'❚❚ Stop music':'♪ Play music';btn.setAttribute('aria-pressed',on)}
-function start(){ac=new Ctx();out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);i=0;beat=0;next=ac.currentTime+.1;
-ac.onstatechange=label;ac.resume();plan();timer=setInterval(plan,100);label()}
-function stop(){clearInterval(timer);timer=null;ac.onstatechange=null;ac.close();label()}
-btn.onclick=()=>{if(!timer)start();else if(ac.state!=='running')ac.resume();else stop()};
-// play on load; where the browser holds sound back, the first touch or key starts it
-const unlock=e=>{if(timer&&e.target!==btn&&ac.state!=='running')ac.resume()};
-for(const n of['pointerdown','pointerup','touchend','click','keydown'])addEventListener(n,unlock,true);
-start();
+(function(){
+  const btn=document.getElementById('music');
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx){ btn.hidden=true; return; }
+
+  const hz={G3:196,C3:130.8,F3:174.6,C:523.25,D:587.33,E:659.25,F:698.46,G:783.99};
+  const head='E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 ';
+  const song=(head+'E1 D1 D1 E1 D2 G2 '+head+'G1 G1 F1 D1 C4')
+    .split(' ').map(s=>[hz[s[0]], +s.slice(1)]);
+  const bass=['C3','C3','C3','C3','F3','C3','G3','G3','C3','C3','C3','C3','F3','C3','G3','C3'];
+
+  let ac,out,timer,i=0,beat=0,next=0;
+
+  function tone(f,at,len,vol,type){
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.type=type; o.frequency.value=f;
+    g.gain.setValueAtTime(0.0001,at);
+    g.gain.exponentialRampToValueAtTime(vol,at+0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001,at+len);
+    o.connect(g).connect(out);
+    o.start(at); o.stop(at+len+0.05);
+  }
+
+  function plan(){
+    const q=0.3;
+    while(next<ac.currentTime+0.3){
+      const f=song[i][0], n=song[i][1];
+      tone(f,next,n*q+0.25,0.18,'triangle');
+      tone(f*2,next,0.35,0.04,'sine');
+      for(let b=Math.ceil(beat);b<beat+n;b++)
+        if(b%2===0) tone(hz[bass[Math.floor(b/4)%16]],next+(b-beat)*q,0.5,0.12,'sine');
+      next+=n*q; beat+=n; i++;
+      if(i===song.length){ i=0; beat=0; next+=q*2; }
+    }
+  }
+
+  function label(){
+    const on=!!timer&&ac.state==='running';
+    btn.textContent=on?'❚❚ Stop music':'♪ Play music';
+    btn.setAttribute('aria-pressed',on);
+  }
+
+  function start(){
+    ac=new Ctx();
+    out=ac.createGain(); out.gain.value=0.8; out.connect(ac.destination);
+    i=0; beat=0; next=ac.currentTime+0.1;
+    ac.onstatechange=label;
+    ac.resume();
+    plan();
+    timer=setInterval(plan,100);
+    label();
+  }
+
+  function stop(){
+    clearInterval(timer); timer=null;
+    ac.onstatechange=null;
+    ac.close();
+    label();
+  }
+
+  btn.onclick=function(){
+    if(!timer) start();
+    else if(ac.state!=='running') ac.resume();
+    else stop();
+  };
+
+  // Browsers block autoplay; resume on first gesture
+  const unlock=e=>{ if(timer&&e.target!==btn&&ac.state!=='running') ac.resume(); };
+  ['pointerdown','pointerup','touchend','click','keydown']
+    .forEach(n=>addEventListener(n,unlock,true));
+
+  try{ start(); }catch(e){ btn.hidden=true; }
 })();
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<!-- ============ THREE.JS LOADER WITH FALLBACKS ============ -->
 <script>
-const stage=document.getElementById('stage'),hi=document.getElementById('hi');
-let renderer;
-try{renderer=new THREE.WebGLRenderer({antialias:true})}catch(e){document.getElementById('msg').textContent='3D graphics could not start. Try another browser.';hi.className='on'}
-if(renderer){
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.1,100),world=new THREE.Group();
-scene.add(world);renderer.setClearColor(0x03050c);renderer.setPixelRatio(Math.min(devicePixelRatio,2));stage.appendChild(renderer.domElement);
-const P=[],S=[],C=[],D=[],col=new THREE.Color(),R=(a,b)=>a+Math.random()*(b-a),TAU=Math.PI*2;
-function add(x,y,z,c,d){P.push(x,y,z);const a=R(0,TAU),r=R(3,7);S.push(Math.cos(a)*r,R(-4,5),Math.sin(a)*r);col.set(c).multiplyScalar(R(.75,1.15));C.push(col.r,col.g,col.b);D.push(d+R(0,.8))}
-// base
-for(let i=0;i<9000;i++){const h=Math.random(),a=R(0,TAU),r=1.95-.5*h,band=h<.08||h>.92||(h>.78&&h<.82);if(!band&&Math.sin(a)>0&&Math.abs(Math.atan2(Math.cos(a),Math.sin(a)))<.42&&h>.18&&h<.74)continue;add(Math.cos(a)*r,-2.55+h,Math.sin(a)*r,band?'#e8bd63':'#7a4a28',h*.8)}
-// the year, sampled from drawn text and wrapped onto the front of the base
-const yc=document.createElement('canvas');yc.width=150;yc.height=56;const yx=yc.getContext('2d');
-yx.font='bold 56px Georgia,serif';yx.textAlign='center';yx.textBaseline='middle';yx.fillText('2026',75,30);
-const px=yx.getImageData(0,0,150,56).data;
-for(let j=0;j<56;j++)for(let i=0;i<150;i++)if(px[(j*150+i)*4+3]>128){const u=(i-75)/150*.82,v=-2.09-(j-28)/56*.46,r=1.98-.5*(v+2.55);add(Math.sin(u)*r,v,Math.cos(u)*r,'#ffe6a3',4.8)}
-// snowy ground
-for(let i=0;i<7000;i++){const a=R(0,TAU),r=Math.sqrt(Math.random())*1.6;add(Math.cos(a)*r,-1.15+.18*(1-r*r/2.6)-Math.random()*.25*(r/1.6),Math.sin(a)*r,'#dfe9ff',1.2)}
-// cabin walls, roof, windows, door
-for(let i=0;i<4200;i++){const f=i%4,u=R(-1,1),v=R(0,.75);const x=f<2?u*.5:(f==2?-.5:.5),z=f<2?(f?.4:-.4):u*.4;add(x,-.98+v,z,'#c0643c',2+v)}
-for(let i=0;i<3800;i++){const t=Math.random(),s=i%2?1:-1;add(s*.64*(1-t),-.25+.55*t,R(-.5,.5),t>.9||i%3?'#f4f7ff':'#8d3b30',2.9+t*.5)}
-for(let i=0;i<1200;i++){const u=R(-1,1),t=Math.random()*(1-Math.abs(u));add(u*.5,-.23+t*.43,i%2?.4:-.4,'#a85436',2.8)}
-for(const wx of[-.28,.28])for(let i=0;i<300;i++)add(wx+R(-.11,.11),R(-.72,-.48),.42,'#ffd866',3.6);
-for(let i=0;i<300;i++)add(R(-.09,.09),R(-.98,-.58),.42,'#4a2415',3.4);
-for(let i=0;i<300;i++)add(R(.22,.38),R(-.05,.38),R(-.08,.08),'#8d4a34',3.5);
-// pine trees with lights
-function tree(tx,tz,s,d){
-  for(let i=0;i<2600*s;i++){const k=Math.floor(R(0,4)),h=Math.random(),a=R(0,TAU),r=(.46-.08*k)*(1-h)*s,light=Math.random()<.035;
-    add(tx+Math.cos(a)*r,-.92+(k*.3+h*.48)*s,tz+Math.sin(a)*r,light?['#ff5d5d','#ffd166','#69c8ff'][i%3]:(h<.12?'#a8e6c8':'#1f9a66'),d+k*.2)}
-  for(let i=0;i<90;i++)add(tx+R(-.05,.05),-.92+1.44*s+R(-.05,.05),tz+R(-.05,.05),'#ffe27a',d+1.2)
+function loadThree(cb){
+  var urls=[
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+    'https://unpkg.com/three@0.128.0/build/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+  ];
+  var i=0;
+  (function next(){
+    if(i>=urls.length){ cb(new Error('Three.js failed to load')); return; }
+    var s=document.createElement('script');
+    s.src=urls[i++];
+    s.async=false;
+    s.onload=function(){ cb(null); };
+    s.onerror=next;
+    document.head.appendChild(s);
+  })();
 }
-tree(-1.05,.05,1,3);tree(1.08,-.1,1.15,3.3);tree(-.55,-.95,.85,3.6);tree(.55,-.95,.9,3.9);
-// snowman
-function ball(x,y,z,r,c,n,d){for(let i=0;i<n;i++){const v=new THREE.Vector3(R(-1,1),R(-1,1),R(-1,1)).normalize().multiplyScalar(r);add(x+v.x,y+v.y,z+v.z,c,d)}}
-ball(.72,-.82,.75,.21,'#ffffff',900,4.4);ball(.72,-.52,.75,.14,'#ffffff',500,4.7);
-ball(.67,-.49,.89,.018,'#202030',30,5);ball(.77,-.49,.89,.018,'#202030',30,5);ball(.72,-.54,.91,.03,'#ff8a2a',60,5);
-ball(.72,-.37,.75,.09,'#d9404c',250,5);ball(.72,-.64,.75,.12,'#d9404c',180,5);
-// particle shader: dots fly in from their start points
-const U={t:{value:0},px:{value:1}};
-const frag='varying vec3 c;varying float o;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(c,o*smoothstep(.5,.2,d));}';
-const geo=new THREE.BufferGeometry(),attr=(g,n,a,k)=>g.setAttribute(n,new THREE.Float32BufferAttribute(a,k));
-attr(geo,'position',P,3);attr(geo,'start',S,3);attr(geo,'tint',C,3);attr(geo,'wait',D,1);
-const dots=new THREE.Points(geo,new THREE.ShaderMaterial({uniforms:U,transparent:true,fragmentShader:frag,vertexShader:`attribute vec3 start,tint;attribute float wait;uniform float t,px;varying vec3 c;varying float o;
-void main(){float k=clamp((t-wait)/1.6,0.,1.);float e=1.-pow(1.-k,3.);vec3 p=mix(start,position,e);c=tint;o=clamp(k*3.,0.,1.);
-vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=.028*px/-m.z;}`}));
-dots.frustumCulled=false;world.add(dots);
-// falling snow inside the glass
-const N=700,flakes=new Float32Array(N*3),vel=new Float32Array(N*3);
-function drop(i,top){let x,y,z;do{x=R(-1.85,1.85);y=R(-1,1.85);z=R(-1.85,1.85)}while(x*x+y*y+z*z>3.5);if(top)y=Math.sqrt(3.5-x*x-z*z);flakes.set([x,y,z],i*3)}
-for(let i=0;i<N;i++)drop(i);
-const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(flakes,3));
-const snowMat=new THREE.PointsMaterial({color:0xffffff,size:.028,transparent:true,opacity:0,depthWrite:false});
-const snow=new THREE.Points(sg,snowMat);world.add(snow);
-// glass: bright rim, clear centre
-const glassMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{a:{value:0}},
-vertexShader:'varying vec3 n,v;void main(){vec4 m=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=-m.xyz;gl_Position=projectionMatrix*m;}',
-fragmentShader:'uniform float a;varying vec3 n,v;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),3.);float s=pow(max(dot(normalize(n),normalize(vec3(-.5,.6,.6))),0.),60.);gl_FragColor=vec4(.65,.78,1.,(f*.85+s*.5)*a);}'});
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(2,64,48),glassMat));
-function size(){const w=stage.clientWidth,h=stage.clientHeight,tan=Math.tan(35*Math.PI/360),d=Math.max(2.55/tan,2.15/(tan*w/h));
-renderer.setSize(w,h);cam.aspect=w/h;cam.position.set(0,.55,d);cam.lookAt(0,-.3,0);cam.updateProjectionMatrix();U.px.value=h*renderer.getPixelRatio()/(2*tan)}
-addEventListener('resize',size);size();
-let turn=0,lastX=null,moved=0,shake=0,t0=performance.now(),prev=t0;
-stage.onpointerdown=e=>{lastX=e.clientX;moved=0;stage.setPointerCapture(e.pointerId)};
-stage.onpointermove=e=>{if(lastX===null)return;const dx=e.clientX-lastX;turn+=dx*.01;moved+=Math.abs(dx);lastX=e.clientX};
-stage.onpointerup=()=>{if(moved<6)shake=1;lastX=null};
-stage.onpointercancel=()=>{lastX=null};
-document.getElementById('again').onclick=()=>{t0=performance.now();turn=0;hi.className=''};
-(function frame(now){
-const dt=Math.min((now-prev)/1000,.05)||0;prev=now;
-const t=calm?99:Math.max(0,(now-t0)/1000);U.t.value=t;
-if(t>6.2)hi.className='on';
-glassMat.uniforms.a.value=Math.min(t/2,1);snowMat.opacity=Math.min(Math.max(t-4.5,0)/1.5,.9);
-world.rotation.y=turn+(calm?0:Math.sin(now/3500)*.45);
-for(let i=0;i<N&&!calm;i++){const j=i*3;
-  if(shake>.9){vel[j]=R(-1.5,1.5);vel[j+1]=R(.2,2);vel[j+2]=R(-1.5,1.5)}
-  for(let k=0;k<3;k++){flakes[j+k]+=vel[j+k]*dt;vel[j+k]*=.97}
-  flakes[j+1]-=(.18+(i%5)*.04)*dt;flakes[j]+=Math.sin(now/900+i)*.08*dt;
-  const [x,y,z]=[flakes[j],flakes[j+1],flakes[j+2]];
-  if(y<-1.05)drop(i,true);else if(x*x+y*y+z*z>3.7){for(let k=0;k<3;k++){flakes[j+k]*=.97;vel[j+k]=0}}
+</script>
+
+<!-- ============ MAIN 3D APP ============ -->
+<script>
+function boot(){
+  const stage=document.getElementById('stage'),
+        hi=document.getElementById('hi'),
+        msg=document.getElementById('msg');
+
+  if(!window.WebGLRenderingContext){
+    msg.textContent='WebGL is not supported in this browser.';
+    hi.className='on';
+    return;
+  }
+
+  let renderer;
+  try{ renderer=new THREE.WebGLRenderer({antialias:true}); }
+  catch(e){
+    msg.textContent='3D graphics could not start. Try another browser.';
+    hi.className='on';
+    return;
+  }
+
+  renderer.domElement.addEventListener('webglcontextlost',function(ev){
+    ev.preventDefault();
+    msg.textContent='3D context lost. Reload the page.';
+  });
+
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const scene=new THREE.Scene();
+  const cam=new THREE.PerspectiveCamera(35,1,0.1,100);
+  const world=new THREE.Group();
+  scene.add(world);
+
+  renderer.setClearColor(0x03050c);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  stage.appendChild(renderer.domElement);
+
+  const P=[],S=[],C=[],D=[],col=new THREE.Color(),
+        R=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
+
+  function add(x,y,z,c,d){
+    P.push(x,y,z);
+    const a=R(0,TAU), r=R(3,7);
+    S.push(Math.cos(a)*r, R(-4,5), Math.sin(a)*r);
+    col.set(c).multiplyScalar(R(0.75,1.15));
+    C.push(col.r,col.g,col.b);
+    D.push(d+R(0,0.8));
+  }
+
+  // ---- base ----
+  for(let i=0;i<9000;i++){
+    const h=Math.random(), a=R(0,TAU), r=1.95-0.5*h;
+    const band=h<0.08||h>0.92||(h>0.78&&h<0.82);
+    if(!band && Math.sin(a)>0 &&
+       Math.abs(Math.atan2(Math.cos(a),Math.sin(a)))<0.42 &&
+       h>0.18 && h<0.74) continue;
+    add(Math.cos(a)*r, -2.55+h, Math.sin(a)*r,
+        band?'#e8bd63':'#7a4a28', h*0.8);
+  }
+
+  // ---- "2026" sampled from text, wrapped on the front of the base ----
+  const yc=document.createElement('canvas');
+  yc.width=150; yc.height=56;
+  const yx=yc.getContext('2d');
+  yx.font='bold 56px Georgia,serif';
+  yx.textAlign='center'; yx.textBaseline='middle';
+  yx.fillText('2026',75,30);
+  const px=yx.getImageData(0,0,150,56).data;
+  for(let j=0;j<56;j++) for(let i=0;i<150;i++){
+    if(px[(j*150+i)*4+3]>128){
+      const u=(i-75)/150*0.82, v=-2.09-(j-28)/56*0.46;
+      const r=1.98-0.5*(v+2.55);
+      add(Math.sin(u)*r, v, Math.cos(u)*r, '#ffe6a3', 4.8);
+    }
+  }
+
+  // ---- snowy ground ----
+  for(let i=0;i<7000;i++){
+    const a=R(0,TAU), r=Math.sqrt(Math.random())*1.6;
+    add(Math.cos(a)*r,
+        -1.15+0.18*(1-r*r/2.6)-Math.random()*0.25*(r/1.6),
+        Math.sin(a)*r, '#dfe9ff', 1.2);
+  }
+
+  // ---- cabin ----
+  for(let i=0;i<4200;i++){
+    const f=i%4, u=R(-1,1), v=R(0,0.75);
+    const x=f<2?u*0.5:(f==2?-0.5:0.5);
+    const z=f<2?(f?0.4:-0.4):u*0.4;
+    add(x,-0.98+v,z,'#c0643c',2+v);
+  }
+  for(let i=0;i<3800;i++){
+    const t=Math.random(), s=i%2?1:-1;
+    add(s*0.64*(1-t), -0.25+0.55*t, R(-0.5,0.5),
+        (t>0.9||i%3)?'#f4f7ff':'#8d3b30', 2.9+t*0.5);
+  }
+  for(let i=0;i<1200;i++){
+    const u=R(-1,1), t=Math.random()*(1-Math.abs(u));
+    add(u*0.5,-0.23+t*0.43, i%2?0.4:-0.4, '#a85436', 2.8);
+  }
+  for(const wx of [-0.28,0.28])
+    for(let i=0;i<300;i++) add(wx+R(-0.11,0.11), R(-0.72,-0.48), 0.42, '#ffd866', 3.6);
+  for(let i=0;i<300;i++) add(R(-0.09,0.09), R(-0.98,-0.58), 0.42, '#4a2415', 3.4);
+  for(let i=0;i<300;i++) add(R(0.22,0.38), R(-0.05,0.38), R(-0.08,0.08), '#8d4a34', 3.5);
+
+  // ---- pine trees with lights ----
+  function tree(tx,tz,s,d){
+    for(let i=0;i<2600*s;i++){
+      const k=Math.floor(R(0,4)), h=Math.random(), a=R(0,TAU);
+      const r=(0.46-0.08*k)*(1-h)*s;
+      const light=Math.random()<0.035;
+      add(tx+Math.cos(a)*r, -0.92+(k*0.3+h*0.48)*s, tz+Math.sin(a)*r,
+          light?['#ff5d5d','#ffd166','#69c8ff'][i%3]:(h<0.12?'#a8e6c8':'#1f9a66'),
+          d+k*0.2);
+    }
+    for(let i=0;i<90;i++)
+      add(tx+R(-0.05,0.05), -0.92+1.44*s+R(-0.05,0.05), tz+R(-0.05,0.05), '#ffe27a', d+1.2);
+  }
+  tree(-1.05,0.05,1,3);
+  tree(1.08,-0.1,1.15,3.3);
+  tree(-0.55,-0.95,0.85,3.6);
+  tree(0.55,-0.95,0.9,3.9);
+
+  // ---- snowman ----
+  function ball(x,y,z,r,c,n,d){
+    for(let i=0;i<n;i++){
+      const v=new THREE.Vector3(R(-1,1),R(-1,1),R(-1,1)).normalize().multiplyScalar(r);
+      add(x+v.x, y+v.y, z+v.z, c, d);
+    }
+  }
+  ball(0.72,-0.82,0.75,0.21,'#ffffff',900,4.4);
+  ball(0.72,-0.52,0.75,0.14,'#ffffff',500,4.7);
+  ball(0.67,-0.49,0.89,0.018,'#202030',30,5);
+  ball(0.77,-0.49,0.89,0.018,'#202030',30,5);
+  ball(0.72,-0.54,0.91,0.03,'#ff8a2a',60,5);
+  ball(0.72,-0.37,0.75,0.09,'#d9404c',250,5);
+  ball(0.72,-0.64,0.75,0.12,'#d9404c',180,5);
+
+  // ---- particle shader: dots fly in from start points ----
+  const U={t:{value:0},px:{value:1}};
+  const frag='varying vec3 c;varying float o;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(c,o*smoothstep(.5,.2,d));}';
+  const geo=new THREE.BufferGeometry();
+  const attr=(g,n,a,k)=>g.setAttribute(n,new THREE.Float32BufferAttribute(a,k));
+  attr(geo,'position',P,3);
+  attr(geo,'start',S,3);
+  attr(geo,'tint',C,3);
+  attr(geo,'wait',D,1);
+
+  const dots=new THREE.Points(geo,new THREE.ShaderMaterial({
+    uniforms:U,
+    transparent:true,
+    fragmentShader:frag,
+    vertexShader:`
+      attribute vec3 start,tint;
+      attribute float wait;
+      uniform float t,px;
+      varying vec3 c;
+      varying float o;
+      void main(){
+        float k=clamp((t-wait)/1.6,0.,1.);
+        float e=1.-pow(1.-k,3.);
+        vec3 p=mix(start,position,e);
+        c=tint;
+        o=clamp(k*3.,0.,1.);
+        vec4 m=modelViewMatrix*vec4(p,1.);
+        gl_Position=projectionMatrix*m;
+        gl_PointSize=.028*px/-m.z;
+      }`
+  }));
+  dots.frustumCulled=false;
+  world.add(dots);
+
+  // ---- falling snow inside the glass ----
+  const N=700;
+  const flakes=new Float32Array(N*3);
+  const vel=new Float32Array(N*3);
+  function drop(i,top){
+    let x,y,z;
+    do{ x=R(-1.85,1.85); y=R(-1,1.85); z=R(-1.85,1.85); }
+    while(x*x+y*y+z*z>3.5);
+    if(top) y=Math.sqrt(3.5-x*x-z*z);
+    flakes.set([x,y,z], i*3);
+  }
+  for(let i=0;i<N;i++) drop(i);
+
+  const sg=new THREE.BufferGeometry();
+  sg.setAttribute('position', new THREE.BufferAttribute(flakes,3));
+  const snowMat=new THREE.PointsMaterial({
+    color:0xffffff, size:0.028, transparent:true, opacity:0, depthWrite:false
+  });
+  const snow=new THREE.Points(sg,snowMat);
+  world.add(snow);
+
+  // ---- glass sphere: bright rim, clear centre ----
+  const glassMat=new THREE.ShaderMaterial({
+    transparent:true,
+    depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    uniforms:{a:{value:0}},
+    vertexShader:`
+      varying vec3 n,v;
+      void main(){
+        vec4 m=modelViewMatrix*vec4(position,1.);
+        n=normalize(normalMatrix*normal);
+        v=-m.xyz;
+        gl_Position=projectionMatrix*m;
+      }`,
+    fragmentShader:`
+      uniform float a;
+      varying vec3 n,v;
+      void main(){
+        float f=pow(1.-abs(dot(normalize(n),normalize(v))),3.);
+        float s=pow(max(dot(normalize(n),normalize(vec3(-.5,.6,.6))),0.),60.);
+        gl_FragColor=vec4(.65,.78,1.,(f*.85+s*.5)*a);
+      }`
+  });
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(2,64,48), glassMat));
+
+  // ---- sizing ----
+  function size(){
+    const w=stage.clientWidth, h=stage.clientHeight;
+    if(w<2||h<2) return;
+    const tan=Math.tan(35*Math.PI/360);
+    const d=Math.max(2.55/tan, 2.15/(tan*w/h));
+    renderer.setSize(w,h);
+    cam.aspect=w/h;
+    cam.position.set(0,0.55,d);
+    cam.lookAt(0,-0.3,0);
+    cam.updateProjectionMatrix();
+    U.px.value=h*renderer.getPixelRatio()/(2*tan);
+  }
+  addEventListener('resize',size);
+  if(window.ResizeObserver) new ResizeObserver(()=>requestAnimationFrame(size)).observe(stage);
+  size();
+  requestAnimationFrame(size);
+
+  // ---- interaction ----
+  let turn=0,lastX=null,moved=0,shake=0;
+  let t0=performance.now(), prev=t0;
+
+  stage.addEventListener('pointerdown',function(e){
+    lastX=e.clientX; moved=0;
+    try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  stage.addEventListener('pointermove',function(e){
+    if(lastX===null) return;
+    const dx=e.clientX-lastX;
+    turn+=dx*0.01;
+    moved+=Math.abs(dx);
+    lastX=e.clientX;
+  });
+  stage.addEventListener('pointerup',function(){
+    if(moved<6) shake=1;
+    lastX=null;
+  });
+  stage.addEventListener('pointercancel',function(){ lastX=null; });
+
+  document.getElementById('again').addEventListener('click',function(){
+    t0=performance.now();
+    turn=0;
+    hi.className='';
+  });
+
+  // ---- animation loop ----
+  (function frame(now){
+    const dt=Math.min((now-prev)/1000,0.05)||0;
+    prev=now;
+
+    const t=calm?99:Math.max(0,(now-t0)/1000);
+    U.t.value=t;
+
+    if(t>6.2) hi.className='on';
+
+    glassMat.uniforms.a.value=Math.min(t/2,1);
+    snowMat.opacity=Math.min(Math.max(t-4.5,0)/1.5,0.9);
+
+    world.rotation.y=turn+(calm?0:Math.sin(now/3500)*0.45);
+
+    for(let i=0;i<N && !calm;i++){
+      const j=i*3;
+      if(shake>0.9){
+        vel[j]=R(-1.5,1.5);
+        vel[j+1]=R(0.2,2);
+        vel[j+2]=R(-1.5,1.5);
+      }
+      for(let k=0;k<3;k++){
+        flakes[j+k]+=vel[j+k]*dt;
+        vel[j+k]*=0.97;
+      }
+      flakes[j+1]-=(0.18+(i%5)*0.04)*dt;
+      flakes[j]+=Math.sin(now/900+i)*0.08*dt;
+
+      const x=flakes[j], y=flakes[j+1], z=flakes[j+2];
+      if(y<-1.05) drop(i,true);
+      else if(x*x+y*y+z*z>3.7){
+        for(let k=0;k<3;k++){ flakes[j+k]*=0.97; vel[j+k]=0; }
+      }
+    }
+    shake = shake>0.9 ? 0.5 : shake*0.9;
+    sg.attributes.position.needsUpdate=true;
+
+    renderer.render(scene,cam);
+    requestAnimationFrame(frame);
+  })(t0);
 }
-shake=shake>.9?.5:shake*.9;sg.attributes.position.needsUpdate=true;
-renderer.render(scene,cam);requestAnimationFrame(frame);
-})(t0);
-}
+
+/* ---- start: load Three.js, then boot ---- */
+loadThree(function(err){
+  if(err){
+    document.getElementById('msg').textContent='Could not load the 3D library. Check your connection.';
+    document.getElementById('hi').className='on';
+    return;
+  }
+  boot();
+});
 </script>
 
 </body>
