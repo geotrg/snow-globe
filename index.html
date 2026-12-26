@@ -184,7 +184,7 @@ function boot(){
     msg.textContent='3D context lost. Reload the page.';
   });
 
-  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let calm=matchMedia('(prefers-reduced-motion: reduce)').matches; // Replay turns motion on
   const scene=new THREE.Scene();
   const cam=new THREE.PerspectiveCamera(35,1,0.1,100);
   const world=new THREE.Group();
@@ -424,6 +424,7 @@ function boot(){
   stage.addEventListener('pointercancel',function(){ lastX=null; });
 
   document.getElementById('again').addEventListener('click',function(){
+    calm=false;
     t0=performance.now();
     turn=0;
     hi.className='';
@@ -440,7 +441,7 @@ function boot(){
     shapeBtn.textContent='Shapes: '+(moscow?'Moscow':'Christmas');
     stage.setAttribute('aria-label',moscow?'3D snow globe with Moscow landmarks':'3D snow globe with a cabin, pine trees and a snowman');
   }
-  function replay(){ t0=performance.now(); turn=0; hi.className=''; }
+  function replay(){ calm=false; t0=performance.now(); turn=0; hi.className=''; }
   bgBtn.addEventListener('click',()=>{ red=!red; look(); save(); });
   shapeBtn.addEventListener('click',()=>{ moscow=!moscow; fill(); look(); replay(); save(); });
   try{
